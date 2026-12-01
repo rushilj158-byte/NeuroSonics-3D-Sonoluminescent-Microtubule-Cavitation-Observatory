@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuroSonics-3D: Sonoluminescent Microtubule Cavitation Observatory — Rushil Jilla</title>
+  <meta name="description" content="NeuroSonics-3D: Real-time 3D ultrasonic acoustic cavitation and Rayleigh-Plesset sonoluminescence simulator inside a neuronal microtubule lattice by Rushil Jilla." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: {
+              bg: '#030308',
+              panel: 'rgba(10, 11, 24, 0.78)',
+              card: 'rgba(17, 19, 40, 0.85)',
+              cyan: '#00f5d4',
+              violet: '#9b5de5',
+              magenta: '#f15bb5',
+              plasma: '#e0fbfc'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #030308;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+    }
+    #webgl-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+    /* Bioluminescent Glassmorphism */
+    .bio-glass {
+      background: rgba(9, 10, 22, 0.76);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(155, 93, 229, 0.28);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65), inset 0 0 24px rgba(0, 245, 212, 0.04);
+    }
+    /* Custom Bioluminescent Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(30, 32, 64, 0.9);
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid rgba(0, 245, 212, 0.2);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #00f5d4;
+      cursor: pointer;
+      border: 2px solid #030308;
+      box-shadow: 0 0 12px #00f5d4, 0 0 22px rgba(155, 93, 229, 0.8);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+    #scopeCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-cyan-400/30 selection:text-cyan-100">
+
+  <!-- Full-Viewport Interactive 3D Three.js Canvas -->
+  <div id="webgl-container"></div>
+
+  <!-- Floating Top Header HUD -->
+  <header class="fixed top-3 left-3 right-3 z-20 pointer-events-none">
+    <div class="max-w-[1640px] mx-auto bio-glass rounded-2xl px-4 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pointer-events-auto">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400/20 via-violet-500/25 to-fuchsia-500/20 border border-cyan-400/40 flex items-center justify-center shadow-[0_0_20px_rgba(0,245,212,0.2)] shrink-0">
+          <svg class="w-6 h-6 text-cyan-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v3m0 14v3M2 12h3m14 0h3m-3.636-6.364l-2.121 2.121m-8.486 8.486l-2.121 2.121m0-12.728l2.121 2.121m8.486 8.486l2.121 2.121" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white">
+              NeuroSonics-3D: <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-teal-200 to-violet-400">Sonoluminescent Microtubule Cavitation Observatory</span>
+            </h1>
+            <span class="px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/35">
+              RAYLEIGH-PLESSET SOLVER
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-400">
+            By <span class="text-cyan-300 font-medium">Rushil Jilla</span> &bull; Acoustic Cavitation Bubble Collapse &amp; Photon Emission Inside 3D Neuronal Microtubule Lattices
+          </p>
+        </div>
+      </div>
+
+      <!-- Camera & Transducer Action Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="pulseBtn" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-cyan-500/25 to-violet-500/25 hover:from-cyan-500/40 hover:to-violet-500/40 text-cyan-200 border border-cyan-400/45 shadow-[0_0_15px_rgba(0,245,212,0.2)] transition cursor-pointer flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-cyan-300 animate-ping"></span>
+          <span>Fire Ultrasonic Shock Pulse</span>
+        </button>
+
+        <button id="autoOrbitBtn" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-violet-500/30 transition cursor-pointer">
+          Auto-Orbit: ON
+        </button>
+
+        <button id="toggleHudBtn" class="px-3 py-2 rounded-xl text-xs font-medium bg-slate-900/80 hover:bg-slate-800 text-violet-300 border border-violet-500/30 transition cursor-pointer">
+          Minimize HUD
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Left Floating Controls Panel: Ultrasonic Transducer & Medium Properties -->
+  <aside id="leftHudPanel" class="fixed top-24 left-3 z-20 w-[calc(100vw-24px)] sm:w-80 bio-glass rounded-2xl p-4 flex flex-col gap-3.5 transition-all duration-300">
+    <div class="flex items-center justify-between border-b border-violet-500/20 pb-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00f5d4]"></span>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Ultrasonic Transducer Controls</h2>
+      </div>
+      <span class="text-[10px] font-mono text-violet-300">3D DRAG TO ROTATE</span>
+    </div>
+
+    <!-- Slider 1: Ultrasonic Frequency (20 kHz - 2000 kHz) -->
+    <div class="bg-obsidian-card rounded-xl p-3 border border-violet-500/20">
+      <div class="flex justify-between items-center mb-1.5">
+        <label for="freqSlider" class="text-xs font-medium text-slate-300">Acoustic Frequency (<span class="font-mono text-cyan-300">f<sub>US</sub></span>)</label>
+        <span id="freqReadout" class="text-xs font-mono font-bold text-cyan-300 bg-cyan-950/70 px-2 py-0.5 rounded border border-cyan-400/25">420 kHz</span>
+      </div>
+      <input id="freqSlider" type="range" min="20" max="2000" step="10" value="420" class="w-full" />
+      <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+        <span>20 kHz (Low-Freq)</span>
+        <span>2.0 MHz (MHz Focus)</span>
+      </div>
+    </div>
+
+    <!-- Slider 2: Acoustic Driving Pressure Amplitude (0.5 - 3.5 atm) -->
+    <div class="bg-obsidian-card rounded-xl p-3 border border-violet-500/20">
+      <div class="flex justify-between items-center mb-1.5">
+        <label for="pressureSlider" class="text-xs font-medium text-slate-300">Acoustic Pressure (<span class="font-mono text-violet-300">P<sub>a</sub></span>)</label>
+        <span id="pressureReadout" class="text-xs font-mono font-bold text-violet-300 bg-violet-950/70 px-2 py-0.5 rounded border border-violet-400/25">1.85 atm</span>
+      </div>
+      <input id="pressureSlider" type="range" min="0.50" max="3.50" step="0.05" value="1.85" class="w-full" />
+      <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+        <span>0.5 atm (Stable)</span>
+        <span>3.5 atm (Inertial Flash)</span>
+      </div>
+    </div>
+
+    <!-- Slider 3: Equilibrium Microbubble Radius R0 (1.0 - 8.0 µm) -->
+    <div class="bg-obsidian-card rounded-xl p-3 border border-violet-500/20">
+      <div class="flex justify-between items-center mb-1.5">
+        <label for="radiusSlider" class="text-xs font-medium text-slate-300">Equilibrium Radius (<span class="font-mono text-fuchsia-300">R<sub>0</sub></span>)</label>
+        <span id="radiusReadout" class="text-xs font-mono font-bold text-fuchsia-300 bg-fuchsia-950/70 px-2 py-0.5 rounded border border-fuchsia-400/25">3.2 &mu;m</span>
+      </div>
+      <input id="radiusSlider" type="range" min="1.0" max="8.0" step="0.1" value="3.2" class="w-full" />
+      <div class="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
+        <span>1.0 &mu;m (Intracellular)</span>
+        <span>8.0 &mu;m (Perisomatic)</span>
+      </div>
+    </div>
+
+    <!-- Governing Rayleigh-Plesset Equation Box -->
+    <div class="bg-obsidian-card rounded-xl p-3 border border-cyan-500/20">
+      <div class="text-[10px] font-mono font-semibold uppercase tracking-wider text-cyan-400 mb-1">
+        Rayleigh&ndash;Plesset Cavitation Dynamics
+      </div>
+      <div class="font-mono text-[11px] text-slate-200 leading-relaxed bg-black/40 p-2 rounded-lg border border-slate-800">
+        R&Ruml; + (3/2)&Rdot;&sup2; = &rho;<sup>&minus;1</sup>[P<sub>g</sub>(R) &minus; P<sub>0</sub> &minus; P<sub>a</sub>sin(&omega;t) &minus; 2&sigma;/R &minus; 4&mu;&Rdot;/R]
+      </div>
+      <p class="text-[10px] text-slate-400 mt-1.5">
+        Adiabatic compression at <span class="text-cyan-300 font-mono">R<sub>min</sub></span> heats trapped gas to &gt;8,000 K, triggering UV-cyan sonoluminescent photon bursts that depolarize nearby tubulin dimers.
+      </p>
+    </div>
+  </aside>
+
+  <!-- Right Floating Telemetry & Oscilloscope Panel -->
+  <aside id="rightHudPanel" class="fixed bottom-3 right-3 lg:top-24 lg:bottom-auto z-20 w-[calc(100vw-24px)] sm:w-96 bio-glass rounded-2xl p-4 flex flex-col gap-3 transition-all duration-300">
+    <div class="flex items-center justify-between border-b border-violet-500/20 pb-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-violet-400 shadow-[0_0_8px_#9b5de5]"></span>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-violet-300">Acoustic &amp; R(t) Oscilloscope</h2>
+      </div>
+      <span id="regimeBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/35">
+        SONOLUMINESCENT
+      </span>
+    </div>
+
+    <!-- Live Oscilloscope Canvas -->
+    <div class="w-full h-36 bg-black/60 rounded-xl border border-violet-500/25 overflow-hidden relative">
+      <canvas id="scopeCanvas"></canvas>
+      <div class="absolute top-2 left-2.5 flex items-center gap-3 text-[10px] font-mono pointer-events-none">
+        <span class="flex items-center gap-1 text-cyan-300"><span class="w-2 h-0.5 bg-cyan-300"></span>R(t)/R<sub>0</sub></span>
+        <span class="flex items-center gap-1 text-violet-400"><span class="w-2 h-0.5 bg-violet-400"></span>P<sub>US</sub>(t)</span>
+        <span class="flex items-center gap-1 text-fuchsia-300"><span class="w-2 h-2 rounded-full bg-fuchsia-400"></span>Photon Flash</span>
+      </div>
+    </div>
+
+    <!-- Real-Time Biophysics Telemetry Grid -->
+    <div class="grid grid-cols-2 gap-2.5">
+      <div class="bg-obsidian-card rounded-xl p-2.5 border border-slate-800/90">
+        <div class="text-[10px] font-medium text-slate-400">Collapse Core Temp</div>
+        <div id="metricTemp" class="text-base font-mono font-bold text-cyan-300 mt-0.5">11,420 K</div>
+        <div class="text-[10px] font-mono text-slate-500">Adiabatic plasma peak</div>
+      </div>
+
+      <div class="bg-obsidian-card rounded-xl p-2.5 border border-slate-800/90">
+        <div class="text-[10px] font-medium text-slate-400">Photon Flash Flux</div>
+        <div id="metricPhotons" class="text-base font-mono font-bold text-fuchsia-300 mt-0.5">4.8&times;10<sup>5</sup> &gamma;/s</div>
+        <div class="text-[10px] font-mono text-slate-500">310&ndash;460 nm UV-Cyan</div>
+      </div>
+
+      <div class="bg-obsidian-card rounded-xl p-2.5 border border-slate-800/90">
+        <div class="text-[10px] font-medium text-slate-400">Tubulin Depolarization</div>
+        <div id="metricDepol" class="text-base font-mono font-bold text-emerald-300 mt-0.5">+18.4 mV</div>
+        <div class="text-[10px] font-mono text-slate-500">Mechano-optical spike</div>
+      </div>
+
+      <div class="bg-obsidian-card rounded-xl p-2.5 border border-slate-800/90">
+        <div class="text-[10px] font-medium text-slate-400">Compression Ratio</div>
+        <div id="metricRatio" class="text-base font-mono font-bold text-violet-300 mt-0.5">R<sub>max</sub>/R<sub>min</sub> = 8.4</div>
+        <div class="text-[10px] font-mono text-slate-500">Inertial collapse index</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none opacity-0 transition-opacity duration-300">
+    <div class="bio-glass px-4 py-2 rounded-full text-xs font-mono text-cyan-200 border border-cyan-400/40 shadow-lg">
+      Ultrasonic cavitation shockwave injected into dendritic lattice
+    </div>
+  </div>
+
+  <script>
+    /**
+     * NeuroSonics-3D: Sonoluminescent Microtubule Cavitation Observatory
+     * Real-Time 3D Neuronal Dendritic Arbor, Microtubule Lattice & Rayleigh-Plesset Solver
+     * Created by Rushil Jilla
+     */
+    (function () {
+      // =========================================================================
+      // 1. SIMULATION PARAMETERS & RAYLEIGH-PLESSET SOLVER STATE
+      // =========================================================================
+      const sim = {
+        freqKhz: 420,         // Ultrasonic frequency [20 .. 2000 kHz]
+        pressureAtm: 1.85,    // Driving acoustic pressure [0.5 .. 3.5 atm]
+        r0Microns: 3.2,       // Equilibrium bubble radius [1.0 .. 8.0 µm]
+        phase: 0,             // Acoustic cycle phase
+        shockBoost: 0,        // Temporary shock pulse boost
+        autoOrbit: true,
+        hudMinimized: false,
+
+        // Rayleigh-Plesset dimensionless bubble state: rNorm = R(t) / R0
+        rNorm: 1.0,
+        rDot: 0.0,
+        collapseFlashIntensity: 0.0,
+        peakTempK: 11420,
+        photonFlux: 4.8e5,
+        depolMv: 18.4,
+        compressionRatio: 8.4
+      };
+
+      // Oscilloscope Circular History Buffers
+      const SCOPE_LEN = 220;
+      const scopeRadiusHist = new Float32Array(SCOPE_LEN).fill(1.0);
+      const scopeWaveHist = new Float32Array(SCOPE_LEN).fill(0.0);
+      const scopeFlashHist = new Float32Array(SCOPE_LEN).fill(0.0);
+
+      // =========================================================================
+      // 2. THREE.JS 3D SCENE, CAMERA, LIGHTING & INTERACTION SETUP
+      // =========================================================================
+      const container = document.getElementById('webgl-container');
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x030308);
+      scene.fog = new THREE.FogExp2(0x030308, 0.026);
+
+      const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 3.5, 22);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.25;
+      container.appendChild(renderer.domElement);
+
+      // Bioluminescent Lighting Rig
+      const ambientLight = new THREE.AmbientLight(0x1e1b4b, 1.3);
+      scene.add(ambientLight);
+
+      const somaCoreLight = new THREE.PointLight(0x00f5d4, 3.2, 35);
+      somaCoreLight.position.set(0, 0, 0);
+      scene.add(somaCoreLight);
+
+      const violetRimLight = new THREE.PointLight(0x9b5de5, 2.8, 45);
+      violetRimLight.position.set(12, 10, 10);
+      scene.add(violetRimLight);
+
+      const cyanRimLight = new THREE.PointLight(0x00bbf9, 2.4, 45);
+      cyanRimLight.position.set(-12, -8, -8);
+      scene.add(cyanRimLight);
+
+      // Master group for the entire 3D Neuron + Microtubule + Cavitation System
+      const neuronGroup = new THREE.Group();
+      scene.add(neuronGroup);
+
+      // =========================================================================
+      // 3. BUILD 3D NEURONAL SOMA, DENDRITIC ARBOR & MICROTUBULE LATTICE
+      // =========================================================================
+      const branchCurves = []; // Store CatmullRomCurve3 paths to anchor microtubules & bubbles
+
+      // Translucent Bioluminescent Membrane Material
+      const membraneMat = new THREE.MeshPhysicalMaterial({
+        color: 0x3b1d7a,
+        emissive: 0x160d3a,
+        emissiveIntensity: 0.7,
+        roughness: 0.25,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.26,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      // Glowing Intracellular Microtubule Filament Material
+      const microtubuleMat = new THREE.MeshBasicMaterial({
+        color: 0x00f5d4,
+        transparent: true,
+        opacity: 0.78
+      });
+
+      const microtubuleVioletMat = new THREE.MeshBasicMaterial({
+        color: 0x9b5de5,
+        transparent: true,
+        opacity: 0.65
+      });
+
+      // 3A. Neuronal Soma (Organic Deformed Icosahedron + Glowing Nucleus)
+      const somaGeo = new THREE.IcosahedronGeometry(2.4, 4);
+      const posAttr = somaGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vy = posAttr.getY(i);
+        const vz = posAttr.getZ(i);
+        const warp = 1.0 + 0.14 * Math.sin(vx * 2.1) * Math.cos(vy * 2.3) + 0.1 * Math.sin(vz * 2.5);
+        posAttr.setXYZ(i, vx * warp, vy * warp, vz * warp);
+      }
+      somaGeo.computeVertexNormals();
+      const somaMesh = new THREE.Mesh(somaGeo, membraneMat);
+      neuronGroup.add(somaMesh);
+
+      // Inner Soma Nucleus & Perinuclear Microtubule Cage
+      const nucleusGeo = new THREE.SphereGeometry(0.95, 24, 24);
+      const nucleusMat = new THREE.MeshBasicMaterial({
+        color: 0x00f5d4,
+        transparent: true,
+        opacity: 0.38
+      });
+      const nucleusMesh = new THREE.Mesh(nucleusGeo, nucleusMat);
+      neuronGroup.add(nucleusMesh);
+
+      const cageGeo = new THREE.IcosahedronGeometry(1.45, 1);
+      const cageWire = new THREE.WireframeGeometry(cageGeo);
+      const cageLines = new THREE.LineSegments(
+        cageWire,
+        new THREE.LineBasicMaterial({ color: 0x9b5de5, transparent: true, opacity: 0.45 })
+      );
+      neuronGroup.add(cageLines);
+
+      // 3B. Procedural 3D Dendritic Arbor + Helical Microtubule Protofilaments
+      const primaryDirections = [
+        new THREE.Vector3(1.0, 0.75, 0.35).normalize(),
+        new THREE.Vector3(-0.95, 0.8, -0.3).normalize(),
+        new THREE.Vector3(0.3, -1.0, 0.65).normalize(),
+        new THREE.Vector3(-0.4, -0.85, -0.75).normalize(),
+        new THREE.Vector3(0.85, -0.25, -0.85).normalize(),
+        new THREE.Vector3(-0.85, 0.15, 0.85).normalize(),
+        new THREE.Vector3(0.05, 1.0, -0.25).normalize()
+      ];
+
+      function buildDendriteBranch(origin, dir, length, baseRadius, depth, seedOffset) {
+        const points = [origin.clone()];
+        let currPos = origin.clone();
+        let currDir = dir.clone();
+        const steps = 6;
+
+        for (let s = 1; s <= steps; s++) {
+          const t = s / steps;
+          const curl = new THREE.Vector3(
+            Math.sin(t * 4.2 + seedOffset) * 0.28,
+            Math.cos(t * 3.7 + seedOffset * 1.3) * 0.28,
+            Math.sin(t * 4.8 + seedOffset * 0.7) * 0.28
+          );
+          currDir.add(curl).normalize();
+          currPos = currPos.clone().addScaledVector(currDir, length / steps);
+          points.push(currPos.clone());
+        }
+
+        const curve = new THREE.CatmullRomCurve3(points);
+        branchCurves.push(curve);
+
+        // Outer translucent dendritic membrane sheath
+        const tubeGeo = new THREE.TubeGeometry(curve, 24, baseRadius, 10, false);
+        // Taper the tube radius along its length
+        const tPos = tubeGeo.attributes.position;
+        for (let i = 0; i < tPos.count; i++) {
+          const ringIdx = Math.floor(i / 11);
+          const u = Math.min(1, ringIdx / 24);
+          const center = curve.getPointAt(u);
+          const vx = tPos.getX(i) - center.x;
+          const vy = tPos.getY(i) - center.y;
+          const vz = tPos.getZ(i) - center.z;
+          const taper = 1.0 - 0.62 * u;
+          tPos.setXYZ(i, center.x + vx * taper, center.y + vy * taper, center.z + vz * taper);
+        }
+        tubeGeo.computeVertexNormals();
+        neuronGroup.add(new THREE.Mesh(tubeGeo, membraneMat));
+
+        // 3 Internal Helical Microtubule Strands running inside each dendrite!
+        const strandCount = depth === 0 ? 3 : 2;
+        for (let m = 0; m < strandCount; m++) {
+          const mtPoints = [];
+          const mtSamples = 28;
+          const phaseAngle = (m / strandCount) * Math.PI * 2;
+          for (let k = 0; k <= mtSamples; k++) {
+            const u = k / mtSamples;
+            const pt = curve.getPointAt(u);
+            const tangent = curve.getTangentAt(u);
+            const normal = new THREE.Vector3(-tangent.y, tangent.x, 0).normalize();
+            if (normal.lengthSq() < 0.01) normal.set(0, 0, 1);
+            const binormal = new THREE.Vector3().crossVectors(tangent, normal).normalize();
+
+            const spiralR = baseRadius * (1.0 - 0.6 * u) * 0.42;
+            const theta = u * Math.PI * 6 + phaseAngle;
+            pt.addScaledVector(normal, Math.cos(theta) * spiralR);
+            pt.addScaledVector(binormal, Math.sin(theta) * spiralR);
+            mtPoints.push(pt);
+          }
+          const mtCurve = new THREE.CatmullRomCurve3(mtPoints);
+          const mtGeo = new THREE.TubeGeometry(mtCurve, 26, baseRadius * 0.11, 5, false);
+          const mat = m % 2 === 0 ? microtubuleMat : microtubuleVioletMat;
+          neuronGroup.add(new THREE.Mesh(mtGeo, mat));
+        }
+
+        // Recursive secondary branching
+        if (depth < 2) {
+          const branchU = 0.58;
+          const splitOrigin = curve.getPointAt(branchU);
+          const splitDir1 = currDir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.55).normalize();
+          const splitDir2 = currDir.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), -0.52).normalize();
+          buildDendriteBranch(splitOrigin, splitDir1, length * 0.68, baseRadius * 0.58, depth + 1, seedOffset + 2.1);
+          if (depth === 0) {
+            buildDendriteBranch(curve.getPointAt(0.78), splitDir2, length * 0.62, baseRadius * 0.54, depth + 1, seedOffset + 4.4);
+          }
+        }
+      }
+
+      primaryDirections.forEach((dir, idx) => {
+        const startPt = dir.clone().multiplyScalar(1.85);
+        buildDendriteBranch(startPt, dir, 6.8, 0.46, 0, idx * 1.7);
+      });
+
+      // =========================================================================
+      // 4. CAVITATION MICROBUBBLES & SONOLUMINESCENT PHOTON FLASH SPRITES
+      // =========================================================================
+      // Create a soft radial glow texture procedurally (no external URLs)
+      function createGlowTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const g = c.getContext('2d');
+        const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+        grad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+        grad.addColorStop(0.22, 'rgba(0, 245, 212, 0.9)');
+        grad.addColorStop(0.55, 'rgba(155, 93, 229, 0.4)');
+        grad.addColorStop(1.0, 'rgba(3, 3, 8, 0.0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      const flashTexture = createGlowTexture();
+      const BUBBLE_COUNT = 54;
+      const bubbles = [];
+
+      const bubbleSphereGeo = new THREE.SphereGeometry(0.14, 14, 14);
+
+      for (let i = 0; i < BUBBLE_COUNT; i++) {
+        const curve = branchCurves[i % branchCurves.length];
+        const u = 0.12 + ((i * 19) % 85) / 100;
+        const pos = curve.getPointAt(Math.min(0.96, u));
+        // Slight radial offset onto the microtubule surface
+        pos.x += Math.sin(i * 3.1) * 0.12;
+        pos.y += Math.cos(i * 2.7) * 0.12;
+
+        const bMat = new THREE.MeshBasicMaterial({
+          color: 0x00f5d4,
+          transparent: true,
+          opacity: 0.72
+        });
+        const mesh = new THREE.Mesh(bubbleSphereGeo, bMat);
+        mesh.position.copy(pos);
+        neuronGroup.add(mesh);
+
+        // Sonoluminescent photon flash sprite anchored to each cavitation site
+        const spriteMat = new THREE.SpriteMaterial({
+          map: flashTexture,
+          color: 0xe0fbfc,
+          transparent: true,
+          opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const sprite = new THREE.Sprite(spriteMat);
+        sprite.position.copy(pos);
+        sprite.scale.set(0.1, 0.1, 1);
+        neuronGroup.add(sprite);
+
+        bubbles.push({
+          mesh,
+          sprite,
+          phaseOffset: (i * 0.6180339) * Math.PI * 2,
+          baseScale: 0.65 + (i % 5) * 0.16,
+          flashEnergy: 0
+        });
+      }
+
+      // =========================================================================
+      // 5. ULTRASONIC STANDING WAVE RINGS & AMBIENT CYTOSOL PARTICLES
+      // =========================================================================
+      const waveRings = [];
+      for (let w = 0; w < 4; w++) {
+        const ringGeo = new THREE.RingGeometry(3.8 + w * 2.8, 3.86 + w * 2.8, 64);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: w % 2 === 0 ? 0x00f5d4 : 0x9b5de5,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.14
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = Math.PI * 0.38;
+        ring.rotation.y = w * 0.3;
+        neuronGroup.add(ring);
+        waveRings.push(ring);
+      }
+
+      // Ambient Cytosol Nano-Particles
+      const PARTICLE_COUNT = 320;
+      const pGeo = new THREE.BufferGeometry();
+      const pPositions = new Float32Array(PARTICLE_COUNT * 3);
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        pPositions[i * 3] = (Math.random() - 0.5) * 34;
+        pPositions[i * 3 + 1] = (Math.random() - 0.5) * 34;
+        pPositions[i * 3 + 2] = (Math.random() - 0.5) * 34;
+      }
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0x9b5de5,
+        size: 0.12,
+        transparent: true,
+        opacity: 0.55
+      });
+      const cytosolParticles = new THREE.Points(pGeo, pMat);
+      scene.add(cytosolParticles);
+
+      // =========================================================================
+      // 6. MOUSE & TOUCH ORBIT / ZOOM CONTROLS
+      // =========================================================================
+      let isDragging = false;
+      let prevMouseX = 0;
+      let prevMouseY = 0;
+      let targetRotY = 0.25;
+      let targetRotX = 0.15;
+      let targetZoomZ = 21.5;
+
+      renderer.domElement.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        prevMouseX = e.clientX;
+        prevMouseY = e.clientY;
+      });
+
+      window.addEventListener('mouseup', () => {
+        isDragging = false;
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevMouseX;
+        const dy = e.clientY - prevMouseY;
+        prevMouseX = e.clientX;
+        prevMouseY = e.clientY;
+        targetRotY += dx * 0.0065;
+        targetRotX = Math.max(-1.2, Math.min(1.2, targetRotX + dy * 0.0065));
+      });
+
+      renderer.domElement.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        targetZoomZ = Math.max(9.5, Math.min(36.0, targetZoomZ + e.deltaY * 0.015));
+      }, { passive: false });
+
+      // Touch drag support
+      renderer.domElement.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          isDragging = true;
+          prevMouseX = e.touches[0].clientX;
+          prevMouseY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+
+      renderer.domElement.addEventListener('touchmove', (e) => {
+        if (!isDragging || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - prevMouseX;
+        const dy = e.touches[0].clientY - prevMouseY;
+        prevMouseX = e.touches[0].clientX;
+        prevMouseY = e.touches[0].clientY;
+        targetRotY += dx * 0.007;
+        targetRotX = Math.max(-1.2, Math.min(1.2, targetRotX + dy * 0.007));
+      }, { passive: true });
+
+      renderer.domElement.addEventListener('touchend', () => {
+        isDragging = false;
+      });
+
+      // =========================================================================
+      // 7. RAYLEIGH-PLESSET CAVITATION SOLVER STEP
+      // =========================================================================
+      function stepRayleighPlesset(dt) {
+        // Effective driving pressure including any user shock pulse
+        const effPressure = sim.pressureAtm + sim.shockBoost;
+        sim.shockBoost = Math.max(0, sim.shockBoost - dt * 1.45);
+
+        // Acoustic angular rate scaled for smooth visual dynamics
+        const omegaVisual = 3.2 + (sim.freqKhz / 2000) * 8.5;
+        sim.phase += omegaVisual * dt;
+
+        // Sub-stepped nonlinear Rayleigh-Plesset dimensionless integration
+        const subSteps = 12;
+        const h = dt / subSteps;
+        const gamma = 1.4; // Polytropic gas exponent
+        const p0 = 1.0;    // Ambient hydrostatic pressure (atm)
+        const weber = 0.18 / Math.max(0.5, sim.r0Microns);
+        const reynoldsDamp = 0.42;
+
+        let R = sim.rNorm;
+        let Rdot = sim.rDot;
+        let cycleFlash = 0;
+
+        for (let s = 0; s < subSteps; s++) {
+          const subPhase = sim.phase - (subSteps - s) * h * omegaVisual;
+          const pAcoustic = -effPressure * Math.sin(subPhase);
+
+          // Gas internal pressure: Pg = (P0 + 2σ/R0) * (R0/R)^(3γ)
+          const rClamped = Math.max(0.14, R);
+          const pGas = (p0 + weber) * Math.pow(1.0 / rClamped, 3 * gamma);
+          const pSurface = weber / rClamped;
+          const pViscous = (reynoldsDamp * Rdot) / rClamped;
+
+          // R * Rddot + 1.5 * Rdot^2 = (Pg - P0 - Pacoustic - Psurface - Pviscous) * stiffness
+          const stiffness = 14.0;
+          const rDdot = ((pGas - p0 - pAcoustic - pSurface - pViscous) * stiffness - 1.5 * Rdot * Rdot) / rClamped;
+
+          Rdot += rDdot * h;
+          R += Rdot * h;
+
+          // Hard inertial rebound floor at R_min -> triggers Sonoluminescent Photon Flash!
+          if (R < 0.16) {
+            const impactSpeed = Math.abs(Rdot);
+            R = 0.16;
+            Rdot = Math.abs(Rdot) * 0.58;
+            if (effPressure > 1.15) {
+              cycleFlash = Math.min(1.0, (effPressure - 1.0) * 0.45 + impactSpeed * 0.08);
+            }
+          }
+          if (R > 2.8) {
+            R = 2.8;
+            Rdot *= -0.3;
+          }
+        }
+
+        sim.rNorm = R;
+        sim.rDot = Rdot;
+
+        if (cycleFlash > 0.05) {
+          sim.collapseFlashIntensity = Math.max(sim.collapseFlashIntensity, cycleFlash);
+        } else {
+          sim.collapseFlashIntensity = Math.max(0, sim.collapseFlashIntensity - dt * 3.6);
+        }
+
+        // Update physical telemetry metrics
+        const compRatio = Math.max(1.4, (1.25 + effPressure * 2.4) * (1.0 + 0.15 * (420 / Math.max(80, sim.freqKhz))));
+        const tempK = Math.round(310 * Math.pow(compRatio, 1.55));
+        const isSonoluminescent = effPressure >= 1.25;
+        const photons = isSonoluminescent
+          ? (effPressure - 1.1) * (sim.freqKhz * 1150) * (sim.r0Microns / 3.2)
+          : 0;
+        const depol = (effPressure * 6.8 + (isSonoluminescent ? 7.5 : 0)) * (sim.r0Microns / 3.5);
+
+        sim.compressionRatio = compRatio;
+        sim.peakTempK = tempK;
+        sim.photonFlux = photons;
+        sim.depolMv = depol;
+
+        // Push to oscilloscope history
+        scopeRadiusHist.copyWithin(0, 1);
+        scopeWaveHist.copyWithin(0, 1);
+        scopeFlashHist.copyWithin(0, 1);
+
+        scopeRadiusHist[SCOPE_LEN - 1] = sim.rNorm;
+        scopeWaveHist[SCOPE_LEN - 1] = Math.sin(sim.phase) * (effPressure / 3.5);
+        scopeFlashHist[SCOPE_LEN - 1] = sim.collapseFlashIntensity;
+      }
+
+      // =========================================================================
+      // 8. OSCILLOSCOPE CANVAS RENDERER
+      // =========================================================================
+      const scopeCanvas = document.getElementById('scopeCanvas');
+      const scopeCtx = scopeCanvas.getContext('2d');
+
+      function renderOscilloscope() {
+        const rect = scopeCanvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (scopeCanvas.width !== Math.floor(rect.width * dpr) || scopeCanvas.height !== Math.floor(rect.height * dpr)) {
+          scopeCanvas.width = Math.floor(rect.width * dpr);
+          scopeCanvas.height = Math.floor(rect.height * dpr);
+        }
+        const w = scopeCanvas.width;
+        const h = scopeCanvas.height;
+        const ctx = scopeCtx;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Grid lines
+        ctx.strokeStyle = 'rgba(155, 93, 229, 0.14)';
+        ctx.lineWidth = 1 * dpr;
+        for (let gx = 0; gx < w; gx += 26 * dpr) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, h);
+          ctx.stroke();
+        }
+        const midY = h * 0.56;
+        ctx.beginPath();
+        ctx.moveTo(0, midY);
+        ctx.lineTo(w, midY);
+        ctx.stroke();
+
+        // Sonoluminescent Photon Flash Vertical Bars
+        for (let i = 0; i < SCOPE_LEN; i++) {
+          const flash = scopeFlashHist[i];
+          if (flash > 0.08) {
+            const x = (i / (SCOPE_LEN - 1)) * w;
+            ctx.strokeStyle = `rgba(241, 91, 181, ${flash * 0.65})`;
+            ctx.lineWidth = 2 * dpr;
+            ctx.beginPath();
+            ctx.moveTo(x, 18 * dpr);
+            ctx.lineTo(x, h - 6 * dpr);
+            ctx.stroke();
+          }
+        }
+
+        // Driving Ultrasonic Wave P_US(t) in Violet
+        ctx.strokeStyle = '#9b5de5';
+        ctx.lineWidth = 1.6 * dpr;
+        ctx.beginPath();
+        for (let i = 0; i < SCOPE_LEN; i++) {
+          const x = (i / (SCOPE_LEN - 1)) * w;
+          const y = midY - scopeWaveHist[i] * (h * 0.34);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Bubble Radius R(t)/R0 Curve in Bioluminescent Cyan
+        ctx.strokeStyle = '#00f5d4';
+        ctx.lineWidth = 2.2 * dpr;
+        ctx.beginPath();
+        for (let i = 0; i < SCOPE_LEN; i++) {
+          const x = (i / (SCOPE_LEN - 1)) * w;
+          const rVal = scopeRadiusHist[i]; // [0.16 .. 2.8]
+          const y = h - 10 * dpr - ((rVal - 0.1) / 2.8) * (h - 28 * dpr);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
+      // =========================================================================
+      // 9. UI CONTROLS & TELEMETRY BINDINGS
+      // =========================================================================
+      const freqSlider = document.getElementById('freqSlider');
+      const pressureSlider = document.getElementById('pressureSlider');
+      const radiusSlider = document.getElementById('radiusSlider');
+
+      freqSlider.addEventListener('input', (e) => {
+        sim.freqKhz = parseInt(e.target.value, 10);
+        document.getElementById('freqReadout').textContent = sim.freqKhz >= 1000
+          ? `${(sim.freqKhz / 1000).toFixed(2)} MHz`
+          : `${sim.freqKhz} kHz`;
+      });
+
+      pressureSlider.addEventListener('input', (e) => {
+        sim.pressureAtm = parseFloat(e.target.value);
+        document.getElementById('pressureReadout').textContent = `${sim.pressureAtm.toFixed(2)} atm`;
+      });
+
+      radiusSlider.addEventListener('input', (e) => {
+        sim.r0Microns = parseFloat(e.target.value);
+        document.getElementById('radiusReadout').textContent = `${sim.r0Microns.toFixed(1)} µm`;
+      });
+
+      // Shock Pulse Button
+      let toastTimer = null;
+      document.getElementById('pulseBtn').addEventListener('click', () => {
+        sim.shockBoost = 1.45;
+        sim.rDot = -6.5;
+        const toast = document.getElementById('toast');
+        toast.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2200);
+      });
+
+      // Auto-Orbit Toggle
+      document.getElementById('autoOrbitBtn').addEventListener('click', (e) => {
+        sim.autoOrbit = !sim.autoOrbit;
+        e.target.textContent = sim.autoOrbit ? 'Auto-Orbit: ON' : 'Auto-Orbit: OFF';
+      });
+
+      // Minimize HUD Toggle
+      document.getElementById('toggleHudBtn').addEventListener('click', (e) => {
+        sim.hudMinimized = !sim.hudMinimized;
+        const left = document.getElementById('leftHudPanel');
+        const right = document.getElementById('rightHudPanel');
+        if (sim.hudMinimized) {
+          left.classList.add('opacity-0', 'pointer-events-none', '-translate-x-6');
+          right.classList.add('opacity-0', 'pointer-events-none', 'translate-x-6');
+          e.target.textContent = 'Restore HUD';
+        } else {
+          left.classList.remove('opacity-0', 'pointer-events-none', '-translate-x-6');
+          right.classList.remove('opacity-0', 'pointer-events-none', 'translate-x-6');
+          e.target.textContent = 'Minimize HUD';
+        }
+      });
+
+      function updateTelemetryHUD() {
+        document.getElementById('metricTemp').textContent = `${sim.peakTempK.toLocaleString()} K`;
+
+        if (sim.photonFlux > 0) {
+          const exp = Math.floor(Math.log10(sim.photonFlux));
+          const mantissa = (sim.photonFlux / Math.pow(10, exp)).toFixed(1);
+          document.getElementById('metricPhotons').innerHTML = `${mantissa}&times;10<sup>${exp}</sup> &gamma;/s`;
+          document.getElementById('regimeBadge').textContent = 'SONOLUMINESCENT';
+          document.getElementById('regimeBadge').className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-400/35';
+        } else {
+          document.getElementById('metricPhotons').textContent = '0.0 γ/s (Sub-threshold)';
+          document.getElementById('regimeBadge').textContent = 'STABLE CAVITATION';
+          document.getElementById('regimeBadge').className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 border border-violet-400/35';
+        }
+
+        document.getElementById('metricDepol').textContent = `+${sim.depolMv.toFixed(1)} mV`;
+        document.getElementById('metricRatio').innerHTML = `R<sub>max</sub>/R<sub>min</sub> = ${sim.compressionRatio.toFixed(1)}`;
+      }
+
+      // =========================================================================
+      // 10. MAIN 3D ANIMATION & RENDER LOOP
+      // =========================================================================
+      let lastTime = 0;
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        if (!lastTime) lastTime = now;
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        stepRayleighPlesset(dt);
+        updateTelemetryHUD();
+        renderOscilloscope();
+
+        // Rotate 3D Neuron Assembly
+        if (sim.autoOrbit && !isDragging) {
+          targetRotY += dt * 0.22;
+        }
+        neuronGroup.rotation.y += (targetRotY - neuronGroup.rotation.y) * 0.08;
+        neuronGroup.rotation.x += (targetRotX - neuronGroup.rotation.x) * 0.08;
+        camera.position.z += (targetZoomZ - camera.position.z) * 0.08;
+
+        // Pulse Microtubule Lattice & Soma Core Light with Acoustic & Flash Energy
+        const flashGlow = sim.collapseFlashIntensity;
+        somaCoreLight.intensity = 2.6 + flashGlow * 4.5 + Math.sin(sim.phase) * 0.5;
+        microtubuleMat.opacity = 0.65 + flashGlow * 0.35;
+        nucleusMesh.scale.setScalar(1.0 + Math.sin(sim.phase) * 0.06 + flashGlow * 0.14);
+
+        // Animate Ultrasonic Wave Rings
+        waveRings.forEach((ring, idx) => {
+          const waveScale = 1.0 + 0.08 * Math.sin(sim.phase - idx * 0.9);
+          ring.scale.setScalar(waveScale);
+          ring.material.opacity = 0.08 + 0.12 * Math.abs(Math.sin(sim.phase - idx * 0.9));
+        });
+
+        // Animate Individual Cavitation Microbubbles & Sonoluminescent Photon Flashes
+        const radiusScaleFactor = (sim.r0Microns / 3.2) * 0.85;
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i];
+          const localMod = 0.85 + 0.25 * Math.sin(sim.phase + b.phaseOffset);
+          const visualR = Math.max(0.22, sim.rNorm * localMod) * b.baseScale * radiusScaleFactor;
+          b.mesh.scale.setScalar(visualR);
+
+          // Trigger localized photon flash when bubble hits minimum collapse radius
+          if (visualR < 0.34 && (sim.pressureAtm + sim.shockBoost) >= 1.2) {
+            b.flashEnergy = Math.min(1.0, b.flashEnergy + 0.65);
+          } else {
+            b.flashEnergy = Math.max(0, b.flashEnergy - dt * 4.2);
+          }
+
+          const totalFlash = Math.max(b.flashEnergy, flashGlow * 0.85);
+          b.sprite.material.opacity = totalFlash;
+          const spriteSize = (0.6 + totalFlash * 2.4) * radiusScaleFactor;
+          b.sprite.scale.set(spriteSize, spriteSize, 1);
+
+          b.mesh.material.color.setHex(totalFlash > 0.35 ? 0xffffff : 0x00f5d4);
+        }
+
+        cytosolParticles.rotation.y -= dt * 0.04;
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.onload = function () {
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
